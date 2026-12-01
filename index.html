@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sketch Your Own Graph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: a single reading column of notes on cool graph paper; explorers and sketch pads sit beside their text and stack on phones. */
+:root {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --ink: #15203a;
+  --muted: #56627c;
+  --line: #d9e1ec;
+  --grid: #e1e7f0;
+  --grid-strong: #b7c3d6;
+  --accent: #2446cf;
+  --accent-soft: #e6ebfc;
+  --rise: #0b7f72;
+  --fall: #c2470f;
+  --good: #1d7f45;
+  --bad: #bf2f2a;
+  --ghost: #7d8aa5;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1320; --surface: #161d2d; --ink: #e5eaf4; --muted: #9aa5bc; --line: #29334a;
+    --grid: #212b40; --grid-strong: #3a4763; --accent: #8199ff; --accent-soft: #1f2a4d;
+    --rise: #3cc5b3; --fall: #ff965a; --good: #52c785; --bad: #ff7b70; --ghost: #8a96b0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1320; --surface: #161d2d; --ink: #e5eaf4; --muted: #9aa5bc; --line: #29334a;
+  --grid: #212b40; --grid-strong: #3a4763; --accent: #8199ff; --accent-soft: #1f2a4d;
+  --rise: #3cc5b3; --fall: #ff965a; --good: #52c785; --bad: #ff7b70; --ghost: #8a96b0;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 56px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+p { margin: 0; }
+.eyebrow {
+  font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent);
+}
+.mono { font-family: var(--font-mono); font-size: 0.92em; }
+.muted { color: var(--muted); }
+
+header { display: grid; gap: 14px; max-width: 68ch; }
+header .lede { font-size: 1.1rem; color: var(--muted); }
+
+section { display: grid; gap: 20px; }
+.sec-head { display: grid; gap: 6px; max-width: 68ch; }
+
+/* Clue cards */
+.clues { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.clue {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 18px; display: grid; gap: 8px; align-content: start;
+}
+.clue .q { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.clue p { font-size: 0.95rem; }
+.clue .ex { font-family: var(--font-mono); font-size: 0.85rem; background: var(--accent-soft); border-radius: 6px; padding: 6px 8px; }
+
+/* Explorer layout */
+.explore {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 28px; align-items: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px;
+}
+.explore > div { min-width: 0; display: grid; gap: 14px; align-content: start; }
+@media (max-width: 760px) { .explore { grid-template-columns: 1fr; padding: 16px; } }
+
+.seg { display: grid; gap: 6px; }
+.seg-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.seg-btns { display: inline-flex; border: 1px solid var(--grid-strong); border-radius: 8px; overflow: hidden; width: fit-content; }
+.seg-btns button {
+  font: inherit; font-size: 0.92rem; padding: 7px 14px; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+}
+.seg-btns button + button { border-left: 1px solid var(--grid-strong); }
+.seg-btns button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+
+.readout {
+  font-family: var(--font-mono); font-size: 0.92rem; background: var(--accent-soft);
+  border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px;
+}
+
+table.eb { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+table.eb th, table.eb td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+table.eb th { font-weight: 600; color: var(--muted); font-size: 0.82rem; }
+table.eb td.on { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
+.tbl-wrap { overflow-x: auto; }
+
+svg.plane { width: 100%; max-width: 100%; height: auto; display: block; background: var(--surface); border-radius: 8px; user-select: none; -webkit-user-select: none; }
+.g-line { stroke: var(--grid); stroke-width: 1; }
+.g-axis { stroke: var(--ink); stroke-width: 1.4; }
+.g-arrow { fill: var(--ink); }
+.g-label { fill: var(--muted); font-family: var(--font-mono); font-size: 9px; }
+.c-main { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.c-head { fill: var(--accent); }
+.c-ghost { fill: none; stroke: var(--ghost); stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linecap: round; }
+.c-ghost-head { fill: var(--ghost); }
+.c-rise { fill: none; stroke: var(--rise); stroke-width: 3.2; stroke-linecap: round; }
+.c-fall { fill: none; stroke: var(--fall); stroke-width: 3.2; stroke-linecap: round; }
+.h-rise { fill: var(--rise); } .h-fall { fill: var(--fall); }
+.pt { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; }
+.pt-label { fill: var(--ink); font-family: var(--font-mono); font-size: 9.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.hint-text { fill: var(--muted); font-family: var(--font-body); font-size: 12px; }
+.scan-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.scan-dot { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.tp { fill: var(--ink); }
+
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.state { font-weight: 600; }
+.state.rise { color: var(--rise); } .state.fall { color: var(--fall); } .state.turn { color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; border: 1.5px solid currentColor; }
+.chip.rise { color: var(--rise); } .chip.fall { color: var(--fall); }
+
+/* Problems */
+.prob {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 28px; align-items: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px;
+}
+@media (max-width: 760px) { .prob { grid-template-columns: 1fr; padding: 16px; } }
+.prob-text { display: grid; gap: 14px; min-width: 0; }
+.prob-title { display: flex; gap: 12px; align-items: baseline; }
+.letter {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center; border-radius: 8px; background: var(--accent); color: var(--surface);
+}
+.prob-clue { font-size: 1.05rem; }
+details { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+details ol { margin: 10px 0 2px; padding-left: 20px; display: grid; gap: 6px; font-size: 0.95rem; }
+.pad-col { display: grid; gap: 10px; min-width: 0; }
+svg.pad { touch-action: none; cursor: crosshair; border: 1px solid var(--line); }
+.status { font-size: 0.85rem; color: var(--muted); min-height: 1.4em; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: inherit; font-size: 0.9rem; font-weight: 500; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--grid-strong); background: var(--surface); color: var(--ink);
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn:hover { border-color: var(--accent); }
+button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.results { display: grid; gap: 8px; }
+.results .head { font-weight: 600; font-size: 0.95rem; }
+.results ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.results li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 0.93rem; align-items: start; }
+.mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; color: var(--surface); margin-top: 1px; }
+.mark.ok { background: var(--good); } .mark.no { background: var(--bad); }
+.results .tip { display: block; color: var(--muted); font-size: 0.86rem; }
+.results .done { color: var(--good); font-weight: 600; }
+.results .stale { color: var(--muted); font-size: 0.88rem; }
+
+/* Mistakes */
+.mistakes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.mistake { border-top: 3px solid var(--fall); background: var(--surface); border-radius: 0 0 10px 10px; padding: 16px 18px; display: grid; gap: 6px; align-content: start; }
+.mistake p { font-size: 0.93rem; }
+.mistake .fix { color: var(--good); font-weight: 600; font-size: 0.85rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header>
+    <span class="eyebrow">Polynomial Functions · Lesson 3-2</span>
+    <h1>Sketch Your Own Graph</h1>
+    <p class="lede">You don't need an equation to sketch a polynomial. A few clues about where it crosses, which way it heads, and where it turns are enough to draw a graph that fits.</p>
+  </header>
+
+  <section aria-labelledby="clues-h">
+    <div class="sec-head">
+      <span class="eyebrow">Notes</span>
+      <h2 id="clues-h">The four kinds of clues</h2>
+      <p class="muted">Each clue tells you something different about the shape. Turn every clue into marks on the grid before you connect anything.</p>
+    </div>
+    <div class="clues">
+      <div class="clue">
+        <span class="q">Where does it cross?</span>
+        <h3>x-intercepts</h3>
+        <p>Points where the graph touches or crosses the x-axis. The y-value is always 0. Also called <strong>zeros</strong>.</p>
+        <span class="ex">(−2, 0) and (4, 0)</span>
+      </div>
+      <div class="clue">
+        <span class="q">Where do the ends go?</span>
+        <h3>End behavior</h3>
+        <p>What the graph does at the far left and far right. Set by the <strong>degree</strong> (even or odd) and the sign of the <strong>leading coefficient</strong>.</p>
+        <span class="ex">x → ∞, f(x) → −∞</span>
+      </div>
+      <div class="clue">
+        <span class="q">Uphill or downhill?</span>
+        <h3>Increasing &amp; decreasing</h3>
+        <p>Read left to right. Rising means <strong>increasing</strong>, falling means <strong>decreasing</strong>. Intervals use <strong>x-values</strong>.</p>
+        <span class="ex">increasing on (−∞, −1)</span>
+      </div>
+      <div class="clue">
+        <span class="q">Where does it turn?</span>
+        <h3>Local max &amp; min</h3>
+        <p>A <strong>local maximum</strong> is a peak (rising, then falling). A <strong>local minimum</strong> is a valley (falling, then rising).</p>
+        <span class="ex">local max at (0, 4)</span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="eb-h">
+    <div class="sec-head">
+      <span class="eyebrow">Explore</span>
+      <h2 id="eb-h">End behavior: degree and leading coefficient</h2>
+      <p class="muted">Pick a degree type and a sign. Watch which way the arrows point.</p>
+    </div>
+    <div class="explore">
+      <div>
+        <div class="seg">
+          <span class="seg-label" id="deg-l">Degree</span>
+          <div class="seg-btns" role="group" aria-labelledby="deg-l">
+            <button type="button" id="deg-even" aria-pressed="true">Even</button>
+            <button type="button" id="deg-odd" aria-pressed="false">Odd</button>
+          </div>
+        </div>
+        <div class="seg">
+          <span class="seg-label" id="lc-l">Leading coefficient</span>
+          <div class="seg-btns" role="group" aria-labelledby="lc-l">
+            <button type="button" id="lc-pos" aria-pressed="true">Positive</button>
+            <button type="button" id="lc-neg" aria-pressed="false">Negative</button>
+          </div>
+        </div>
+        <div class="readout" id="eb-readout" aria-live="polite"></div>
+        <div class="tbl-wrap">
+          <table class="eb">
+            <thead><tr><th></th><th>Leading coefficient +</th><th>Leading coefficient −</th></tr></thead>
+            <tbody>
+              <tr><th>Even degree</th><td id="cell-even-pos">Both ends up ↑ ↑</td><td id="cell-even-neg">Both ends down ↓ ↓</td></tr>
+              <tr><th>Odd degree</th><td id="cell-odd-pos">Left down, right up ↓ ↑</td><td id="cell-odd-neg">Left up, right down ↑ ↓</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" style="font-size:0.9rem">Memory trick: even degree acts like <span class="mono">y = x²</span> (ends match). Odd degree acts like <span class="mono">y = x³</span> (ends go opposite ways). A negative leading coefficient flips it upside down.</p>
+      </div>
+      <div><svg class="plane" id="eb-svg" role="img" aria-label="Example polynomial showing the selected end behavior"></svg></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="rf-h">
+    <div class="sec-head">
+      <span class="eyebrow">Explore</span>
+      <h2 id="rf-h">Reading rising, falling, and turning</h2>
+      <p class="muted">Slide along the graph of <span class="mono">f(x) = 0.125x³ − 1.5x + 1</span>. Watch what happens right at the turning points.</p>
+    </div>
+    <div class="explore">
+      <div>
+        <label for="scan" class="seg-label">Move along x</label>
+        <input type="range" id="scan" min="-6" max="6" step="0.1" value="-4">
+        <div class="readout" id="scan-readout" aria-live="polite"></div>
+        <div class="chips">
+          <span class="chip rise">increasing: (−∞, −2) ∪ (2, ∞)</span>
+          <span class="chip fall">decreasing: (−2, 2)</span>
+        </div>
+        <p style="font-size:0.95rem">The graph switches from rising to falling at the <strong>local max (−2, 3)</strong>, and from falling to rising at the <strong>local min (2, −1)</strong>. The intervals use only the <em>x</em>-coordinates of those turning points, with parentheses, because right at a turn the graph is neither going up nor down.</p>
+      </div>
+      <div><svg class="plane" id="rf-svg" role="img" aria-label="Graph of a cubic colored by where it increases and decreases"></svg></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="try-h">
+    <div class="sec-head">
+      <span class="eyebrow">Your turn</span>
+      <h2 id="try-h">Given the characteristics, sketch the polynomial graph</h2>
+      <p class="muted">Tap the grid to place points. The pad connects them with a smooth curve and draws the ends for you. Drag a point to move it, tap a point to remove it. Press <strong>Check my sketch</strong> when you're ready.</p>
+    </div>
+    <div id="problems" style="display:grid;gap:20px"></div>
+  </section>
+
+  <section aria-labelledby="mis-h">
+    <div class="sec-head">
+      <span class="eyebrow">Watch out</span>
+      <h2 id="mis-h">Common mistakes</h2>
+    </div>
+    <div class="mistakes">
+      <div class="mistake">
+        <h3>Using y-values in intervals</h3>
+        <p>"Decreasing on (4, −2)" mixes up the coordinates. Intervals describe where you are <em>left to right</em>.</p>
+        <span class="fix">Fix: list x-values only, smaller first.</span>
+      </div>
+      <div class="mistake">
+        <h3>Brackets at a turn</h3>
+        <p>At a peak or valley the graph is momentarily flat, so it isn't increasing or decreasing there.</p>
+        <span class="fix">Fix: use parentheses, like (−1, 3).</span>
+      </div>
+      <div class="mistake">
+        <h3>Sharp corners</h3>
+        <p>Polynomial graphs are smooth curves. A turning point is rounded, never a V.</p>
+        <span class="fix">Fix: round off every peak and valley.</span>
+      </div>
+      <div class="mistake">
+        <h3>Ends that level off</h3>
+        <p>A polynomial never flattens out at the edges. Its ends keep heading to +∞ or −∞.</p>
+        <span class="fix">Fix: finish both ends with arrows.</span>
+      </div>
+      <div class="mistake">
+        <h3>Extra crossings</h3>
+        <p>If the clue lists the x-intercepts, the graph can't touch the x-axis anywhere else.</p>
+        <span class="fix">Fix: check each part stays on its side of the axis.</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const S = 360, P = 22, U = (S - 2 * P) / 12;
+  const X = x => P + (x + 6) * U;
+  const Y = y => P + (6 - y) * U;
+  const minus = n => (n < 0 ? "−" + Math.abs(n) : String(n));
+  const fmt = n => minus(Math.round(n * 10) / 10);
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function plane(svg, id) {
+    svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
+    const defs = el("defs", {}, svg);
+    const cp = el("clipPath", { id: "clip-" + id }, defs);
+    el("rect", { x: P, y: P, width: S - 2 * P, height: S - 2 * P }, cp);
+    const grid = el("g", {}, svg);
+    for (let i = -6; i <= 6; i++) {
+      el("line", { x1: X(i), y1: Y(-6), x2: X(i), y2: Y(6), class: "g-line" }, grid);
+      el("line", { x1: X(-6), y1: Y(i), x2: X(6), y2: Y(i), class: "g-line" }, grid);
+    }
+    el("line", { x1: X(-6) - 10, y1: Y(0), x2: X(6) + 10, y2: Y(0), class: "g-axis" }, grid);
+    el("line", { x1: X(0), y1: Y(-6) + 10, x2: X(0), y2: Y(6) - 10, class: "g-axis" }, grid);
+    const a = 6;
+    el("polygon", { points: `${X(6) + 14},${Y(0)} ${X(6) + 6},${Y(0) - a / 1.5} ${X(6) + 6},${Y(0) + a / 1.5}`, class: "g-arrow" }, grid);
+    el("polygon", { points: `${X(-6) - 14},${Y(0)} ${X(-6) - 6},${Y(0) - a / 1.5} ${X(-6) - 6},${Y(0) + a / 1.5}`, class: "g-arrow" }, grid);
+    el("polygon", { points: `${X(0)},${Y(6) - 14} ${X(0) - a / 1.5},${Y(6) - 6} ${X(0) + a / 1.5},${Y(6) - 6}`, class: "g-arrow" }, grid);
+    el("polygon", { points: `${X(0)},${Y(-6) + 14} ${X(0) - a / 1.5},${Y(-6) + 6} ${X(0) + a / 1.5},${Y(-6) + 6}`, class: "g-arrow" }, grid);
+    for (let i = -6; i <= 6; i += 2) {
+      if (i === 0) continue;
+      const t1 = el("text", { x: X(i), y: Y(0) + 12, "text-anchor": "middle", class: "g-label" }, grid);
+      t1.textContent = minus(i);
+      const t2 = el("text", { x: X(0) - 5, y: Y(i) + 3, "text-anchor": "end", class: "g-label" }, grid);
+      t2.textContent = minus(i);
+    }
+    const curve = el("g", { "clip-path": `url(#clip-${id})` }, svg);
+    const heads = el("g", {}, svg);
+    const over = el("g", {}, svg);
+    return { curve, heads, over };
+  }
+
+  const inView = (x, y) => x >= -6.05 && x <= 6.05 && y >= -6.05 && y <= 6.05;
+
+  function pathFrom(samples) {
+    return samples.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(2) + " " + Y(p[1]).toFixed(2)).join(" ");
+  }
+
+  function arrowHead(group, a, b, cls) {
+    const x1 = X(a[0]), y1 = Y(a[1]), x2 = X(b[0]), y2 = Y(b[1]);
+    const ang = Math.atan2(y2 - y1, x2 - x1), L = 11, W = 5;
+    const bx = x2 - L * Math.cos(ang), by = y2 - L * Math.sin(ang);
+    const px = -Math.sin(ang) * W, py = Math.cos(ang) * W;
+    el("polygon", { points: `${x2 + 2 * Math.cos(ang)},${y2 + 2 * Math.sin(ang)} ${bx + px},${by + py} ${bx - px},${by - py}`, class: cls }, group);
+  }
+
+  // Walk from x0 in direction dir until the curve leaves the window.
+  function walk(f, x0, dir) {
+    const out = [[x0, f(x0)]];
+    for (let x = x0 + dir * 0.04; Math.abs(x) < 12; x += dir * 0.04) {
+      const y = f(x);
+      if (!inView(x, y)) { out.push([x, y]); break; }
+      out.push([x, y]);
+    }
+    if (out.length < 2) out.push([x0 + dir * 0.04, f(x0 + dir * 0.04)]);
+    return out;
+  }
+
+  // Clip the last sample to the window edge so the arrowhead sits on the boundary.
+  function clipEnd(samples) {
+    const n = samples.length;
+    if (n < 2) return samples;
+    const [xa, ya] = samples[n - 2], [xb, yb] = samples[n - 1];
+    if (inView(xb, yb)) return samples;
+    let t = 1;
+    const lim = 6;
+    if (xb > lim) t = Math.min(t, (lim - xa) / (xb - xa));
+    if (xb < -lim) t = Math.min(t, (-lim - xa) / (xb - xa));
+    if (yb > lim) t = Math.min(t, (lim - ya) / (yb - ya));
+    if (yb < -lim) t = Math.min(t, (-lim - ya) / (yb - ya));
+    t = Math.max(0, t);
+    samples[n - 1] = [xa + t * (xb - xa), ya + t * (yb - ya)];
+    return samples;
+  }
+
+  /* ---------- Smooth curve through points (monotone cubic + polynomial-like ends) ---------- */
+  function buildCurve(pts) {
+    const n = pts.length, d = [], m = new Array(n);
+    for (let k = 0; k < n - 1; k++) d[k] = (pts[k + 1].y - pts[k].y) / (pts[k + 1].x - pts[k].x);
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (let k = 1; k < n - 1; k++) m[k] = d[k - 1] * d[k] <= 0 ? 0 : (d[k - 1] + d[k]) / 2;
+    for (let k = 0; k < n - 1; k++) {
+      if (d[k] === 0) { m[k] = 0; m[k + 1] = 0; continue; }
+      const a = m[k] / d[k], b = m[k + 1] / d[k], s = a * a + b * b;
+      if (s > 9) { const t = 3 / Math.sqrt(s); m[k] = t * a * d[k]; m[k + 1] = t * b * d[k]; }
+    }
+    const x0 = pts[0].x, xn = pts[n - 1].x;
+    const cL = -0.3 * Math.sign(d[0]), cR = 0.3 * Math.sign(d[n - 2]);
+    function f(x) {
+      if (x <= x0) { const t = x - x0; return pts[0].y + d[0] * t + cL * t * t; }
+      if (x >= xn) { const t = x - xn; return pts[n - 1].y + d[n - 2] * t + cR * t * t; }
+      let k = 0;
+      while (k < n - 2 && x > pts[k + 1].x) k++;
+      const p0 = pts[k], p1 = pts[k + 1], h = p1.x - p0.x, t = (x - p0.x) / h;
+      const t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * p0.y + (t3 - 2 * t2 + t) * h * m[k] + (-2 * t3 + 3 * t2) * p1.y + (t3 - t2) * h * m[k + 1];
+    }
+    return { f, d, x0, xn };
+  }
+
+  function drawCurve(layers, pts, lineCls, headCls) {
+    if (pts.length < 2) return null;
+    const c = buildCurve(pts);
+    const main = [];
+    for (let x = c.x0; x < c.xn; x += 0.03) main.push([x, c.f(x)]);
+    main.push([c.xn, c.f(c.xn)]);
+    el("path", { d: pathFrom(main), class: lineCls }, layers.curve);
+    const n = pts.length;
+    if (c.d[0] !== 0) {
+      const L = clipEnd(walk(c.f, c.x0, -1));
+      el("path", { d: pathFrom(L), class: lineCls }, layers.curve);
+      arrowHead(layers.heads, L[L.length - 2], L[L.length - 1], headCls);
+    }
+    if (c.d[n - 2] !== 0) {
+      const R = clipEnd(walk(c.f, c.xn, 1));
+      el("path", { d: pathFrom(R), class: lineCls }, layers.curve);
+      arrowHead(layers.heads, R[R.length - 2], R[R.length - 1], headCls);
+    }
+    return c;
+  }
+
+  /* ---------- End behavior explorer ---------- */
+  const eb = { even: true, pos: true };
+  const ebSvg = document.getElementById("eb-svg");
+  const ebL = plane(ebSvg, "eb");
+  function ebDraw() {
+    ebL.curve.innerHTML = ""; ebL.heads.innerHTML = "";
+    const s = eb.pos ? 1 : -1;
+    const f = eb.even
+      ? x => s * (0.06 * x ** 4 - 0.9 * x * x + 1)
+      : x => s * (0.05 * x ** 5 - 0.8 * x ** 3 + 2 * x) / 1.6;
+    const mid = [];
+    for (let x = -1; x <= 1; x += 0.03) mid.push([x, f(x)]);
+    const R = clipEnd(walk(f, 0, 1)), Lf = clipEnd(walk(f, 0, -1));
+    el("path", { d: pathFrom(Lf), class: "c-main" }, ebL.curve);
+    el("path", { d: pathFrom(R), class: "c-main" }, ebL.curve);
+    arrowHead(ebL.heads, Lf[Lf.length - 2], Lf[Lf.length - 1], "c-head");
+    arrowHead(ebL.heads, R[R.length - 2], R[R.length - 1], "c-head");
+    const left = eb.even ? (eb.pos ? "+∞" : "−∞") : (eb.pos ? "−∞" : "+∞");
+    const right = eb.pos ? "+∞" : "−∞";
+    const words = eb.even ? (eb.pos ? "Both ends point up." : "Both ends point down.") : (eb.pos ? "Left end down, right end up." : "Left end up, right end down.");
+    document.getElementById("eb-readout").innerHTML =
+      `<span>As x → −∞, f(x) → ${left}</span><span>As x → +∞, f(x) → ${right}</span><span style="font-family:var(--font-body);font-weight:600">${words}</span>`;
+    ["even-pos", "even-neg", "odd-pos", "odd-neg"].forEach(k => {
+      document.getElementById("cell-" + k).classList.toggle("on", k === `${eb.even ? "even" : "odd"}-${eb.pos ? "pos" : "neg"}`);
+    });
+    document.getElementById("deg-even").setAttribute("aria-pressed", eb.even);
+    document.getElementById("deg-odd").setAttribute("aria-pressed", !eb.even);
+    document.getElementById("lc-pos").setAttribute("aria-pressed", eb.pos);
+    document.getElementById("lc-neg").setAttribute("aria-pressed", !eb.pos);
+  }
+  document.getElementById("deg-even").onclick = () => { eb.even = true; ebDraw(); };
+  document.getElementById("deg-odd").onclick = () => { eb.even = false; ebDraw(); };
+  document.getElementById("lc-pos").onclick = () => { eb.pos = true; ebDraw(); };
+  document.getElementById("lc-neg").onclick = () => { eb.pos = false; ebDraw(); };
+  ebDraw();
+
+  /* ---------- Rising / falling explorer ---------- */
+  const rfSvg = document.getElementById("rf-svg");
+  const rfL = plane(rfSvg, "rf");
+  const g = x => 0.125 * x ** 3 - 1.5 * x + 1;
+  (function () {
+    const seg = (a, b) => { const s = []; for (let x = a; x < b; x += 0.03) s.push([x, g(x)]); s.push([b, g(b)]); return s; };
+    const left = clipEnd(walk(g, -2, -1)), right = clipEnd(walk(g, 2, 1));
+    el("path", { d: pathFrom(left), class: "c-rise" }, rfL.curve);
+    el("path", { d: pathFrom(seg(-2, 2)), class: "c-fall" }, rfL.curve);
+    el("path", { d: pathFrom(right), class: "c-rise" }, rfL.curve);
+    arrowHead(rfL.heads, left[left.length - 2], left[left.length - 1], "h-rise");
+    arrowHead(rfL.heads, right[right.length - 2], right[right.length - 1], "h-rise");
+    [[-2, 3, "local max (−2, 3)", -10], [2, -1, "local min (2, −1)", 18]].forEach(([x, y, t, dy]) => {
+      el("circle", { cx: X(x), cy: Y(y), r: 4.5, class: "tp" }, rfL.heads);
+      const tx = el("text", { x: X(x), y: Y(y) + dy, "text-anchor": "middle", class: "pt-label" }, rfL.heads);
+      tx.textContent = t;
+    });
+  })();
+  const scanLine = el("line", { class: "scan-line" }, rfL.over);
+  const scanDot = el("circle", { r: 6, class: "scan-dot" }, rfL.over);
+  function scan() {
+    const x = parseFloat(document.getElementById("scan").value), y = g(x);
+    scanLine.setAttribute("x1", X(x)); scanLine.setAttribute("x2", X(x));
+    scanLine.setAttribute("y1", Y(6)); scanLine.setAttribute("y2", Y(-6));
+    const vis = Math.abs(y) <= 6;
+    scanDot.setAttribute("visibility", vis ? "visible" : "hidden");
+    scanDot.setAttribute("cx", X(x)); scanDot.setAttribute("cy", Y(Math.max(-6, Math.min(6, y))));
+    let state;
+    if (Math.abs(x + 2) < 0.05) state = `<span class="state turn">turning: local maximum</span>`;
+    else if (Math.abs(x - 2) < 0.05) state = `<span class="state turn">turning: local minimum</span>`;
+    else if (x < -2 || x > 2) state = `<span class="state rise">increasing ↗</span>`;
+    else state = `<span class="state fall">decreasing ↘</span>`;
+    document.getElementById("scan-readout").innerHTML =
+      `<span>x = ${fmt(x)}, f(x) = ${fmt(y)}${vis ? "" : " (off the grid)"}</span><span>The graph is ${state}</span>`;
+  }
+  document.getElementById("scan").addEventListener("input", scan);
+  scan();
+
+  /* ---------- Sketch pads ---------- */
+  function analyze(pts) {
+    const n = pts.length;
+    const dirs = [];
+    for (let k = 0; k < n - 1; k++) dirs.push(Math.sign(pts[k + 1].y - pts[k].y));
+    const c = buildCurve(pts);
+    let zeros = pts.filter(p => p.y === 0).map(p => p.x);
+    let prev = null;
+    for (let x = -40; x <= 40; x += 0.01) {
+      const y = c.f(x);
+      if (Math.abs(y) < 1e-9) continue;
+      if (prev && Math.sign(prev[1]) !== Math.sign(y)) zeros.push(prev[0] - prev[1] * (x - prev[0]) / (y - prev[1]));
+      prev = [x, y];
+    }
+    zeros.sort((a, b) => a - b);
+    zeros = zeros.filter((z, i) => i === 0 || Math.abs(z - zeros[i - 1]) > 0.1);
+    return { n, dirs, zeros, flat: dirs.includes(0), first: dirs[0], last: dirs[n - 2] };
+  }
+
+  function turnAt(pts, an, x, y) {
+    const k = pts.findIndex(p => p.x === x && p.y === y);
+    if (k <= 0 || k >= pts.length - 1) return null;
+    const a = an.dirs[k - 1], b = an.dirs[k];
+    if (a > 0 && b < 0) return "max";
+    if (a < 0 && b > 0) return "min";
+    return null;
+  }
+
+  // Every piece of the graph overlapping (a, b) must move in direction want.
+  function intervalOK(pts, an, a, b, want) {
+    const pieces = [];
+    const n = pts.length;
+    if (a < pts[0].x) pieces.push(an.first);
+    for (let k = 0; k < n - 1; k++) if (pts[k].x < b && pts[k + 1].x > a) pieces.push(an.dirs[k]);
+    if (b > pts[n - 1].x) pieces.push(an.last);
+    return pieces.length > 0 && pieces.every(d => d === want);
+  }
+
+  const near = (zs, v) => zs.some(z => Math.abs(z - v) < 0.15);
+  const flatCheck = an => ({
+    ok: !an.flat, label: "No flat stretches between points",
+    tip: "Two neighbors have the same y-value, so the curve goes flat. Polynomials never stay level. Add a peak or valley between them, or move one point."
+  });
+
+  const PROBLEMS = [
+    {
+      id: "a", letter: "A",
+      clue: "The x-intercepts are at <span class=\"mono\">(−2, 0)</span> and <span class=\"mono\">(4, 0)</span>. The degree is even and the leading coefficient is negative.",
+      steps: [
+        "Plot the intercepts (−2, 0) and (4, 0).",
+        "Even degree with a negative leading coefficient means <strong>both ends point down</strong>.",
+        "Between −2 and 4 the graph has to rise above the axis and come back down, so add a peak there. Any height works.",
+        "Left of −2 and right of 4, keep the graph below the axis so it never crosses again."
+      ],
+      sample: [[-3, -3.5], [-2, 0], [1, 4.5], [4, 0], [5, -3.5]],
+      check(pts, an) {
+        const extra = an.zeros.filter(z => Math.abs(z + 2) >= 0.15 && Math.abs(z - 4) >= 0.15);
+        return [
+          { ok: an.first > 0, label: "Left end points down", tip: "Even degree and a negative leading coefficient: as x → −∞, f(x) → −∞. The curve should come up from the bottom on the left." },
+          { ok: an.last < 0, label: "Right end points down", tip: "As x → +∞, f(x) → −∞. The curve should head down on the right." },
+          { ok: near(an.zeros, -2), label: "Crosses the x-axis at (−2, 0)", tip: "Put a point exactly at (−2, 0)." },
+          { ok: near(an.zeros, 4), label: "Crosses the x-axis at (4, 0)", tip: "Put a point exactly at (4, 0)." },
+          { ok: extra.length === 0, label: "No other x-intercepts", tip: extra.length ? `Your graph also hits the x-axis near x = ${extra.map(fmt).join(", ")}. Keep each piece on one side of the axis.` : "" },
+          flatCheck(an)
+        ];
+      }
+    },
+    {
+      id: "b", letter: "B",
+      clue: "Increasing over the intervals <span class=\"mono\">(−∞, −1)</span> and <span class=\"mono\">(3, ∞)</span>. Decreasing over the interval <span class=\"mono\">(−1, 3)</span>.",
+      steps: [
+        "The graph changes direction at x = −1 and x = 3. Those are the turning points.",
+        "Rising then falling at x = −1 makes a <strong>local max</strong>. Falling then rising at x = 3 makes a <strong>local min</strong>.",
+        "You choose the heights. The point at x = −1 just has to be higher than the point at x = 3.",
+        "The left end comes up from −∞ and the right end rises to +∞. That matches an odd degree with a positive leading coefficient."
+      ],
+      sample: [[-2, -1], [-1, 2], [3, -3], [4, 0]],
+      check(pts, an) {
+        return [
+          { ok: intervalOK(pts, an, -Infinity, -1, 1), label: "Increasing on (−∞, −1)", tip: "Everything left of x = −1, including the left end, should rise. Make sure you have a point at x = −1 and at least one point to its left that is lower." },
+          { ok: intervalOK(pts, an, -1, 3, -1), label: "Decreasing on (−1, 3)", tip: "From x = −1 to x = 3 the graph should only fall. Place points at x = −1 and x = 3, with the second one lower." },
+          { ok: intervalOK(pts, an, 3, Infinity, 1), label: "Increasing on (3, ∞)", tip: "Right of x = 3, including the right end, the graph should rise. Add a higher point to the right of x = 3." },
+          flatCheck(an)
+        ];
+      }
+    },
+    {
+      id: "c", letter: "C",
+      clue: "Local minimum at <span class=\"mono\">(−2, −5)</span> and <span class=\"mono\">(3, −2)</span>. Local maximum at <span class=\"mono\">(0, 4)</span>.",
+      steps: [
+        "Plot all three turning points first.",
+        "A minimum is a valley and a maximum is a peak: fall into (−2, −5), climb to (0, 4), fall to (3, −2), then climb again.",
+        "So the graph is decreasing on (−∞, −2) and (0, 3), and increasing on (−2, 0) and (3, ∞).",
+        "Both ends point up, which fits an even degree with a positive leading coefficient. Add a higher point left of −2 and right of 3."
+      ],
+      sample: [[-3, 1], [-2, -5], [0, 4], [3, -2], [4, 2]],
+      check(pts, an) {
+        return [
+          { ok: turnAt(pts, an, -2, -5) === "min", label: "Local minimum at (−2, −5)", tip: "Place a point at (−2, −5) with the graph falling into it and rising out of it." },
+          { ok: turnAt(pts, an, 0, 4) === "max", label: "Local maximum at (0, 4)", tip: "Place a point at (0, 4) with the graph rising into it and falling out of it." },
+          { ok: turnAt(pts, an, 3, -2) === "min", label: "Local minimum at (3, −2)", tip: "Place a point at (3, −2) with the graph falling into it and rising out of it." },
+          { ok: intervalOK(pts, an, -Infinity, -2, -1) && intervalOK(pts, an, -2, 0, 1) && intervalOK(pts, an, 0, 3, -1) && intervalOK(pts, an, 3, Infinity, 1), label: "No extra turns, and both ends point up", tip: "The only turns should be at the three given points. Add a point left of −2 that is higher than −5, and one right of 3 that is higher than −2." },
+          flatCheck(an)
+        ];
+      }
+    }
+  ];
+
+  const host = document.getElementById("problems");
+  PROBLEMS.forEach(prob => {
+    const art = document.createElement("article");
+    art.className = "prob";
+    art.innerHTML = `
+      <div class="prob-text">
+        <div class="prob-title"><span class="letter">${prob.letter}</span><p class="prob-clue">${prob.clue}</p></div>
+        <details><summary>Decode the clues</summary><ol>${prob.steps.map(s => `<li>${s}</li>`).join("")}</ol></details>
+        <div class="results" id="res-${prob.id}" aria-live="polite"><p class="stale">Place your points, then press Check my sketch.</p></div>
+      </div>
+      <div class="pad-col">
+        <svg class="plane pad" id="pad-${prob.id}" role="img" aria-label="Sketch pad for problem ${prob.letter}"></svg>
+        <p class="status" id="st-${prob.id}">Tap to place a point · drag to move · tap a point to remove it</p>
+        <div class="btns">
+          <button type="button" class="btn primary" id="chk-${prob.id}">Check my sketch</button>
+          <button type="button" class="btn" id="undo-${prob.id}">Undo</button>
+          <button type="button" class="btn" id="clr-${prob.id}">Clear</button>
+          <button type="button" class="btn" id="smp-${prob.id}" aria-pressed="false">Show a sample answer</button>
+        </div>
+      </div>`;
+    host.appendChild(art);
+    setupPad(prob);
+  });
+
+  function setupPad(prob) {
+    const svg = document.getElementById("pad-" + prob.id);
+    const layers = plane(svg, "pad-" + prob.id);
+    const status = document.getElementById("st-" + prob.id);
+    const res = document.getElementById("res-" + prob.id);
+    const smpBtn = document.getElementById("smp-" + prob.id);
+    const KEY = "sketch-pad-" + prob.id;
+    let pts = [];
+    try { pts = JSON.parse(localStorage.getItem(KEY) || "[]").filter(p => Number.isInteger(p.x) && Number.isInteger(p.y)); } catch (e) { pts = []; }
+    let history = [], drag = null, checked = false, showSample = false;
+    const ghostLayers = { curve: el("g", { "clip-path": `url(#clip-pad-${prob.id})` }), heads: el("g", {}) };
+    svg.insertBefore(ghostLayers.heads, layers.curve);
+    svg.insertBefore(ghostLayers.curve, ghostLayers.heads);
+
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pts)); } catch (e) {} };
+    const sortPts = () => pts.sort((a, b) => a.x - b.x);
+    const clamp = v => Math.max(-6, Math.min(6, Math.round(v)));
+    const snapshot = () => pts.map(p => ({ x: p.x, y: p.y }));
+
+    function toGraph(evt) {
+      const pt = svg.createSVGPoint();
+      pt.x = evt.clientX; pt.y = evt.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      return { x: (p.x - P) / U - 6, y: 6 - (p.y - P) / U };
+    }
+
+    function render() {
+      layers.curve.innerHTML = ""; layers.heads.innerHTML = ""; layers.over.innerHTML = "";
+      ghostLayers.curve.innerHTML = ""; ghostLayers.heads.innerHTML = "";
+      if (showSample) drawCurve(ghostLayers, prob.sample.map(([x, y]) => ({ x, y })), "c-ghost", "c-ghost-head");
+      if (pts.length >= 2) drawCurve(layers, pts, "c-main", "c-head");
+      pts.forEach(p => {
+        el("circle", { cx: X(p.x), cy: Y(p.y), r: 5.5, class: "pt" }, layers.over);
+        const lx = p.x >= 4 ? X(p.x) - 8 : X(p.x) + 8, anchor = p.x >= 4 ? "end" : "start";
+        const ly = p.y >= 5 ? Y(p.y) + 16 : Y(p.y) - 8;
+        const t = el("text", { x: lx, y: ly, "text-anchor": anchor, class: "pt-label" }, layers.over);
+        t.textContent = `(${minus(p.x)}, ${minus(p.y)})`;
+      });
+      if (!pts.length && !showSample) {
+        const t = el("text", { x: X(0) + 8, y: Y(5.2), class: "hint-text" }, layers.over);
+        t.textContent = "Tap the grid to place a point";
+      }
+    }
+
+    function runCheck() {
+      if (pts.length < 3) {
+        res.innerHTML = `<p class="head">Not enough to check yet</p><p class="stale">Place at least 3 points so the pad can draw a curve with turns and ends.</p>`;
+        return;
+      }
+      const an = analyze(pts);
+      const items = prob.check(pts, an);
+      const all = items.every(i => i.ok);
+      res.innerHTML = `<p class="head">${all ? '<span class="done">Your sketch fits every clue.</span>' : `${items.filter(i => i.ok).length} of ${items.length} clues met`}</p>
+        <ul>${items.map(i => `<li><span class="mark ${i.ok ? "ok" : "no"}" aria-hidden="true">${i.ok ? "✓" : "✕"}</span><span><span class="sr">${i.ok ? "Met: " : "Not yet: "}</span>${i.label}${!i.ok && i.tip ? `<span class="tip">${i.tip}</span>` : ""}</span></li>`).join("")}</ul>
+        ${all ? '<p class="stale">There are many correct sketches. Compare yours with the sample to see a different one.</p>' : ""}`;
+      res.querySelectorAll(".sr").forEach(s => { s.style.position = "absolute"; s.style.width = "1px"; s.style.height = "1px"; s.style.overflow = "hidden"; s.style.clip = "rect(0 0 0 0)"; });
+    }
+
+    function changed() {
+      save(); render();
+      if (checked) runCheck();
+    }
+
+    svg.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const gpt = toGraph(e);
+      const hit = pts.find(p => Math.hypot(p.x - gpt.x, p.y - gpt.y) < 0.5);
+      history.push(snapshot());
+      if (history.length > 50) history.shift();
+      svg.setPointerCapture(e.pointerId);
+      if (hit) { drag = { p: hit, moved: false }; return; }
+      const sx = clamp(gpt.x), sy = clamp(gpt.y);
+      const same = pts.find(p => p.x === sx);
+      if (same) {
+        same.y = sy; drag = { p: same, moved: true };
+        status.textContent = `A function has only one y-value for each x, so the point at x = ${minus(sx)} moved instead.`;
+      } else {
+        const p = { x: sx, y: sy }; pts.push(p); sortPts(); drag = { p, moved: true };
+        status.textContent = "Tap to place a point · drag to move · tap a point to remove it";
+      }
+      changed();
+    });
+    svg.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const gpt = toGraph(e), sx = clamp(gpt.x), sy = clamp(gpt.y);
+      let nx = sx;
+      if (pts.some(p => p !== drag.p && p.x === sx)) nx = drag.p.x;
+      if (nx === drag.p.x && sy === drag.p.y) return;
+      drag.p.x = nx; drag.p.y = sy; drag.moved = true;
+      sortPts(); changed();
+    });
+    const end = () => {
+      if (!drag) return;
+      if (!drag.moved) { pts = pts.filter(p => p !== drag.p); changed(); }
+      drag = null;
+    };
+    svg.addEventListener("pointerup", end);
+    svg.addEventListener("pointercancel", () => { drag = null; });
+
+    document.getElementById("chk-" + prob.id).onclick = () => { checked = true; runCheck(); };
+    document.getElementById("undo-" + prob.id).onclick = () => {
+      if (!history.length) { status.textContent = "Nothing to undo."; return; }
+      pts = history.pop(); changed();
+    };
+    document.getElementById("clr-" + prob.id).onclick = () => {
+      if (!pts.length) return;
+      history.push(snapshot()); pts = []; checked = false;
+      res.innerHTML = '<p class="stale">Place your points, then press Check my sketch.</p>';
+      changed();
+    };
+    smpBtn.onclick = () => {
+      showSample = !showSample;
+      smpBtn.setAttribute("aria-pressed", showSample);
+      smpBtn.textContent = showSample ? "Hide sample answer" : "Show a sample answer";
+      status.textContent = showSample ? "Dashed gray curve: one possible answer. Yours can look different and still be right." : "Tap to place a point · drag to move · tap a point to remove it";
+      render();
+    };
+    render();
+  }
+})();
+</script>
+</body>
+</html>
